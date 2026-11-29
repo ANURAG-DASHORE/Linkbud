@@ -1,0 +1,8 @@
+{
+  "name": "Linkbud",
+  "description": "Turn Markdown into LinkedIn posts, carousels and shareable pages.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

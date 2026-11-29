@@ -1,0 +1,111 @@
+{
+  "posts": [
+    {
+      "id": "post-zero-downtime-pg",
+      "slug": "zero-downtime-postgres-migrations",
+      "author": {
+        "id": "author-alex",
+        "name": "Alex Chen",
+        "headline": "Principal Systems Engineer · Distributed Infrastructure & Developer Tooling",
+        "company": "Vektor Labs",
+        "avatarUrl": "/src/assets/images/avatar_alex_chen_1795935322522.jpg"
+      },
+      "postText": "Most production outages during schema migrations happen because teams treat DDL changes as a single deploy step.\n\nWe documented our 4-phase expand-and-contract playbook straight from our engineering repo so any backend team can adopt lock-free migrations without maintenance windows.",
+      "hashtags": [
+        "PostgreSQL",
+        "SystemsEngineering",
+        "DatabaseMigrations",
+        "Backend"
+      ],
+      "docTitle": "Zero-Downtime PostgreSQL Schema Migrations Playbook",
+      "docDescription": "A 4-phase expand-and-contract checklist for lock-free table alterations, backfill batching, and safe constraint validation in PostgreSQL.",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vektor-labs/infra-playbooks/blob/main/docs/postgres-zero-downtime.md",
+      "sourceLabel": "vektor-labs/infra-playbooks/docs/postgres-zero-downtime.md",
+      "createdAt": "2026-11-28T16:20:00.000Z",
+      "ogKeywords": [
+        "Markdown",
+        "Engineering",
+        "Guide"
+      ],
+      "ogImageUrl": "/og/zero-downtime-postgres-migrations.png",
+      "suggestedQuestions": [
+        "Why should constraints be added with NOT VALID first?",
+        "What are the four phases of the expand-and-contract pattern?",
+        "How do lock_timeout and statement_timeout prevent query pileups?"
+      ],
+      "markdown": "# Zero-Downtime PostgreSQL Schema Migrations\n\nModern SaaS teams deploy 10–40 times a day, yet a single blocking `ALTER TABLE` can queue every application query behind an `ACCESS EXCLUSIVE` lock.\n\n## The Core Rule: Expand & Contract\n\nNever rename, drop, or rewrite a column in a single release. Split every breaking change into four safe phases:\n\n| Phase | Operation | Lock Impact | Rollback Safety |\n| :--- | :--- | :--- | :--- |\n| 1. Expand | Add nullable column / new index `CONCURRENTLY` | Metadata only (< 5ms) | Instant |\n| 2. Dual-Write | App writes old + new columns | None | Instant |\n| 3. Backfill | Chunked updates (2,000 rows/tx) | Row-level only | Resumable |\n| 4. Contract | Switch reads, drop old column later | Metadata only | Verify 48h first |\n\n## Mandatory Guardrails in CI\n\nAlways wrap migration sessions with strict timeouts so a slow background query never causes a pileup:\n\n```sql\nSET lock_timeout = '2s';\nSET statement_timeout = '15s';\n\nALTER TABLE billing_events\n  ADD CONSTRAINT chk_currency_len\n  CHECK (char_length(currency) = 3) NOT VALID;\n\nALTER TABLE billing_events\n  VALIDATE CONSTRAINT chk_currency_len;\n```\n\n## Pre-Merge Checklist\n\n- [x] Indexes use `CREATE INDEX CONCURRENTLY` outside transaction blocks\n- [x] Foreign keys added with `NOT VALID` then validated separately\n- [x] Backfill scripts pause 100ms between batches when replication lag > 50MB\n- [ ] Old column dropped only after two full release cycles\n\n> Tip: Treat your migration files like public API contracts—backward compatibility across N-1 and N application pods is non-negotiable."
+    },
+    {
+      "id": "post-gitlab-ci-caching",
+      "slug": "gitlab-monorepo-ci-pipeline-speedup",
+      "author": {
+        "id": "author-priya",
+        "name": "Priya Nair",
+        "headline": "Developer Relations Lead · CI/CD & Cloud Native Workflows",
+        "company": "RelayCloud",
+        "avatarUrl": "/src/assets/images/avatar_priya_nair_1795935323291.jpg"
+      },
+      "postText": "Cut our GitLab monorepo CI wall-clock time from 19 minutes down to 3m 40s without buying larger runners.\n\nRead the full formatted spec with YAML cache keys and measured runner benchmarks.",
+      "hashtags": [
+        "GitLab",
+        "DevOps",
+        "Monorepo",
+        "CICD"
+      ],
+      "docTitle": "Trimming GitLab Monorepo CI from 19m to 3m 40s",
+      "docDescription": "Practical GitLab CI optimizations: path-scoped rules, content-addressed pnpm store caching, and parallel test sharding.",
+      "sourceType": "gitlab",
+      "sourceUrl": "https://gitlab.com/relaycloud/platform-handbook/-/blob/main/ci/monorepo-speedup.md",
+      "sourceLabel": "relaycloud/platform-handbook/-/blob/main/ci/monorepo-speedup.md",
+      "createdAt": "2026-11-28T11:45:00.000Z",
+      "ogKeywords": [
+        "GitLab CI",
+        "Monorepo",
+        "Caching"
+      ],
+      "ogImageUrl": "/og/gitlab-monorepo-ci-pipeline-speedup.png",
+      "suggestedQuestions": [
+        "How did content-addressed pnpm caching improve the cache hit rate?",
+        "Which jobs should stay un-gated even when using rules:changes?",
+        "What was the 30-day median reduction in runner minutes per day?"
+      ],
+      "markdown": "# Trimming GitLab Monorepo CI from 19m to 3m 40s\n\nSlow CI pipelines silently tax every engineering team. Here are the three changes that eliminated 80% of our wasted compute.\n\n## 1. Content-Addressed Dependency Caching\n\nKey your cache strictly on `pnpm-lock.yaml` so feature branches inherit warm caches from `main`:\n\n```yaml\nvariables:\n  PNPM_STORE_PATH: \".pnpm-store\"\n\ncache:\n  key:\n    files:\n      - pnpm-lock.yaml\n  paths:\n    - .pnpm-store\n  policy: pull-push\n```\n\n## 2. Path-Scoped `rules:changes`\n\nStop rebuilding the docs site and Rust worker when a PR only edits `apps/web/**`.\n\n1. Extract shared packages into explicit `changes:` lists.\n2. Always run full suites on `main` and merge trains.\n3. Keep fast lint + typecheck jobs un-gated (< 25s).\n\n## Measured Results (30-Day Median)\n\n| Metric | Before | After | Delta |\n| :--- | :---: | :---: | :---: |\n| Median Pipeline Time | 19m 12s | 3m 40s | -80.9% |\n| Runner Minutes / Day | 4,180 | 910 | -78.2% |\n| Cache Hit Rate | 34% | 93% | +59 pts |"
+    },
+    {
+      "id": "post-rfc-api-versioning",
+      "slug": "rfc-date-based-api-versioning",
+      "author": {
+        "id": "author-marcus",
+        "name": "Marcus Vance",
+        "headline": "Staff Platform Architect · Open Source Maintainer",
+        "company": "Northstar OSS",
+        "avatarUrl": "/src/assets/images/avatar_marcus_vance_1795935324685.jpg"
+      },
+      "postText": "Why we moved away from /v1 and /v2 URL prefixes toward date-pinned API versions.\n\nInspect the architectural decision record, header negotiation flow, and compatibility gate trade-offs.",
+      "hashtags": [
+        "APIDesign",
+        "SoftwareArchitecture",
+        "RFC",
+        "PlatformEngineering"
+      ],
+      "docTitle": "RFC-014: Date-Pinned API Versioning & Compatibility Gates",
+      "docDescription": "Architectural decision record comparing URL path versioning vs header-pinned date versions with automated response transformers.",
+      "sourceType": "upload",
+      "sourceLabel": "RFC-014-api-versioning.md",
+      "createdAt": "2026-11-27T19:10:00.000Z",
+      "ogKeywords": [
+        "API Design",
+        "Versioning",
+        "RFC-014"
+      ],
+      "ogImageUrl": "/og/rfc-date-based-api-versioning.png",
+      "suggestedQuestions": [
+        "How does X-Api-Version override an account default version?",
+        "What happens inside the compatibility gate chain during a request?",
+        "What is the minimum deprecation window policy in this RFC?"
+      ],
+      "markdown": "# RFC-014: Date-Pinned API Versioning\n\n**Status:** Accepted · **Reviewers:** Platform API Guild\n\n## Context\n\nMaintaining `/v1/` and `/v2/` route trees forces engineers to duplicate business logic even when a breaking change affects only 1 out of 40 endpoints.\n\n## Decision\n\nAdopt a single canonical route namespace (`/api/*`) paired with an optional `X-Api-Version: YYYY-MM-DD` request header.\n\n### Compatibility Matrix\n\n* **Default Version:** Accounts pin their initial creation date automatically.\n* **Header Override:** Clients may test upcoming changes per-request via `X-Api-Version: 2026-11-01`.\n* **Deprecation Window:** Minimum 12 months notice with `Sunset` HTTP headers.\n\n### Request Lifecycle\n\n```text\nClient Request (X-Api-Version: 2026-06-01)\n   │\n   ▼\nLatest Core Handler (2026-11-28 schema)\n   │\n   ▼\nCompatibility Gate Chain (reverse chronological adapters)\n   │\n   ▼\nSerialized Response matching 2026-06-01 contract\n```\n\n## Trade-offs\n\n* **Pros:** Zero route duplication; gradual upgrades per integration.\n* **Cons:** Requires disciplined schema transformation tests for every breaking release."
+    }
+  ]
+}
